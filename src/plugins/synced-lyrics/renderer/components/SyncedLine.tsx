@@ -183,15 +183,20 @@ export const SyncedLine = (props: SyncedLineProps) => {
     });
   });
 
-  // A new object every time the line becomes current or the user seeks,
-  // which re-mounts the words below and thus restarts their animations,
-  // aligned with the actual playback position.
+  // `props.status` reads the shared `statuses()` array, so it notifies every
+  // line whenever *any* line changes status. Dedupe it to this line's value.
+  const status = createMemo(() => props.status);
+
+  // A new object every time this line's status changes, or the user seeks
+  // while it is current, which re-mounts the words below and thus restarts
+  // their animations, aligned with the actual playback position.
+  // Non-current lines have no word animation, so seeks don't affect them.
   const sync = createMemo(() => {
-    seekCount();
-    const status = props.status;
+    const current = status();
+    if (current === 'current') seekCount();
     const elapsed =
-      status === 'current' ? untrack(currentTime) - props.line.timeInMs : 0;
-    return { status, elapsed };
+      current === 'current' ? untrack(currentTime) - props.line.timeInMs : 0;
+    return { status: current, elapsed };
   });
 
   return (

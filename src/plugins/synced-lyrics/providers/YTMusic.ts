@@ -104,9 +104,6 @@ export class YTMusic implements LyricProvider {
       .padStart(2, '0')}.${remaining.toString().padStart(2, '0')}`;
   }
 
-  // RATE LIMITED (2 req per sec)
-  private PROXIED_ENDPOINT = 'https://ytmbrowseproxy.zvz.be/';
-
   private fetchNext(videoId: string) {
     const app = document.querySelector<MusicPlayerAppElement>('ytmusic-app');
 
@@ -122,15 +119,27 @@ export class YTMusic implements LyricProvider {
     });
   }
 
-  private fetchBrowse(browseId: string) {
-    return fetch(this.PROXIED_ENDPOINT + 'browse?prettyPrint=false', {
-      headers,
-      method: 'POST',
-      body: JSON.stringify({
-        browseId,
-        context: { client },
-      }),
-    }).then((res) => res.json()) as Promise<BrowseData>;
+  // Requested as the iOS app (`client`), which is what returns timed lyrics.
+  // Cookies are left out so the signed-in web session doesn't clash with it.
+  private async fetchBrowse(browseId: string) {
+    const res = await fetch(
+      this.baseUrl + 'youtubei/v1/browse?prettyPrint=false',
+      {
+        headers,
+        method: 'POST',
+        credentials: 'omit',
+        body: JSON.stringify({
+          browseId,
+          context: { client },
+        }),
+      },
+    );
+
+    if (!res.ok) {
+      throw new Error(`Failed to fetch lyrics (HTTP ${res.status})`);
+    }
+
+    return (await res.json()) as BrowseData;
   }
 }
 

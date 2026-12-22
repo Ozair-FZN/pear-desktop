@@ -81,6 +81,8 @@ type SearchCacheData = Record<ProviderName, ProviderState>;
 interface SearchCache {
   state: 'loading' | 'done';
   data: SearchCacheData;
+  /** Settles once every provider search for this song has settled. */
+  settled?: Promise<unknown>;
 }
 
 // TODO: Maybe use localStorage for the cache.
@@ -90,9 +92,8 @@ export const fetchLyrics = (info: SongInfo) => {
     const cache = searchCache.get(info.videoId)!;
 
     if (cache.state === 'loading') {
-      setTimeout(() => {
-        fetchLyrics(info);
-      });
+      // Wait for the in-flight searches instead of polling for them.
+      cache.settled?.then(() => fetchLyrics(info));
       return;
     }
 
@@ -173,7 +174,7 @@ export const fetchLyrics = (info: SongInfo) => {
     );
   }
 
-  Promise.allSettled(tasks).then(() => {
+  cache.settled = Promise.allSettled(tasks).then(() => {
     cache.state = 'done';
     searchCache.set(info.videoId, cache);
   });
